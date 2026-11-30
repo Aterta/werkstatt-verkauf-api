@@ -40,7 +40,12 @@ Dieses Projekt ermöglicht das Erfassen von Verkäufen per Smartphone (QR-Code o
     ```bash
     uvicorn main:app --host 0.0.0.0 --port 8000
     ```
+7. Für HTTPS (Smartphone-Kamera)
    
+    ```bash
+    uvicorn main:app --host 0.0.0.0 --port 8000 --ssl-keyfile key.pem --ssl-certfile cert.pem
+    ```
+    
 | Pfad | Beschreibung |
 | --- | --- |
 | / | API-Status |
