@@ -1,20 +1,59 @@
-Hierbei handelt es sich um eine Verkaufserfassung multipler Werkstätte (QR, Belege & Auswertung)
+# Werkstatt-Verkauf API
 
-Hierzu verwended wurde Python, FastAPI, MariaDB, HTML/JS, lokales Netzwerk, HTTPS.
+Lokale Verkaufserfassung für mehrere Werkstätten an einem gemeinsamen Stand.
 
-Folgende Funktionen sind vorhanden Kunden (Beleg) anlegen, produkte scannen und preise auflisten (Positionen), gescannte produkte entfernen (Storno) und die Auswertung mit einem Diagramm.
+## Überblick
 
-zum Starten des Projectes:
-  MariaDB einrichten
-  schema.sql importieren
-  .env aus .env.example anlegen
-  pip install -r requirements.txt
-  uvicorn main:app --host 0.0.0.0 --port 8000
+Dieses Projekt ermöglicht das Erfassen von Verkäufen per Smartphone (QR-Code oder manuelle Eingabe), das Verwalten von Belegen sowie eine Auswertung der Einnahmen pro Werkstatt.
 
-Wichtige endpunkte der verbindung https://127.0.0.1:8000
-  /app
-  /auswertung
+**Technologien:** Python, FastAPI, MariaDB, HTML/JavaScript, lokales Netzwerk, HTTPS
 
-Ein ausführliches Handbuch ist in bearbeitung. 
+## Funktionen
 
-Rückfragen gerne via Github oder and die Email aterta.github@gmail.com
+- Beleg (Kunde) anlegen
+- Positionen erfassen (QR-Scan oder manuell: Preis, Werkstatt, Menge)
+- Positionen stornieren
+- Beleg abschließen
+- Auswertung der Einnahmen pro Werkstatt (Tabelle + Diagramm)
+
+## Voraussetzungen
+
+- Python 3.10+
+- MariaDB
+- (Optional) HTTPS-Zertifikat für Kamerazugriff auf dem Smartphone
+
+## Installation
+
+1. Repository klonen
+2. Virtuelle Umgebung anlegen und aktivieren
+3. Abhängigkeiten installieren:
+
+  
+    ```bash
+    pip install -r requirements.txt
+    ```
+    
+4. MariaDB einrichten und schema.sql importieren
+5. .env aus .env.example anlegen
+6. API starten
+
+    ```bash
+    uvicorn main:app --host 0.0.0.0 --port 8000
+    ```
+   
+Wichtige Adressen via /
+  /       API-Status 
+  /app    Verkaufsoberfläche
+  /auswertung  Einnahmen pro Werkstatt 
+  /docs   Interaktive API-Dokumentation 
+
+Bsp. einer lokalen Verbindung:
+  https://127.0.0.1:8000/app
+
+Hinweis:
+Das Projekt ist auf die Nutzung eines lokalen Netzwerkes ausgelegt
+Ein ausführliches Handbuch ist in Bearbeitung. 
+
+Fragen gerne über GitHub Issues oder per E-Mail:
+
+aterta.github@gmail.com
