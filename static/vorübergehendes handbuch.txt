@@ -1,0 +1,100 @@
+
+
+Für das nutzen der Folgenden datenbank werden diese mittel benötigt:
+
+MariaDB 12.3.3
+	HeidiSQL(wird mit MariaDB installiert)
+	
+	mariadb.org/download
+		MariaDB Community Server
+		Version 12.3.3
+		Betriebssystem: Windows
+		Architektur: x86_64 (64-bit)
+		Paket: MSI (mariadb-12.3.3-winx64.msi)
+
+
+Python
+	
+	
+Fastapi
+
+	hierfür folgenden befehl in einer CMD ausführen:
+
+		pip install fastapi uvicorn mysql-connector-python python-dotenv
+
+
+
+Heidi SQL starten und via Verkauf anmelden
+	
+	Nutzer:		verkauf_app
+	Passwort:	achimruhnau
+
+mit windowstaste + R die ausführenfunktion von windows aufrufen und "CMD" eingeben um ein command promt fenster zu öffnen.
+
+CMD folgende befehle eingeben.
+
+	D:
+
+	cd werkstatt-api
+
+
+falls nötig muss die virtuelle umgebung(venv) erst erstellt werden, WICHTIG! dieser schritt ist nur einmal nötig und kann evtl sogar übersprungen werden.
+	
+	python -m venv venv
+
+um die venv zu activieren können sie einfach diesen befehl nutzen:
+
+	venv\Scripts\activate
+
+zum starten der API folgenden befehl in die CMD eingeben.
+
+	uvicorn main:app --reload --host 0.0.0.0 --port 8000
+	
+	
+
+um vom handy aus auf die app zuzugreifen nutzen sie folgende adresse:
+	
+	http://DEINE-LAPTOP-IP:8000/app
+	
+entsprechende ip finded man in der CMD, hierfür eine neue cmd öffnen (nicht die vorheriege nutzen!), siehe schritt 2.
+
+folgender befehl zeigt die verschiedenen eigenschaften der verbindungen ihres rechners, das kann sehr viel text werden, das meiste ist wiederum unwichtig!
+
+	ipconfig
+	
+suchen sie in den gegebenen informationen nach dem reiter "Drahtlos-LAN-Adapter WLAN" und notieren sich die IPv4-Adresse. 
+WICHTIG, diese ist auf jedem system unterschiedlich und kann sich auch unter umstenden mit der zeit ändern. daher ist es wichtig diese immer als erste problemstelle zu  kontrollieren!
+
+das DEINE-LAPTOP-IP mit der IPv4-Adresse ersetzten und mann sollte sich mit der app verbinden können.
+
+
+um mit dem laptop eine verbindung aufzubauen reicht lediglich die adresse:
+
+	https://127.0.0.1:8000/app
+
+
+um die QR code funktion im browser nutzen zu können, müssen sie die localhost webseite als HTTPS registrieren.
+
+
+
+hierfür benötigen sie folgende befehle die in einer venv activierten CMD ausgeführt werden müssen.
+
+	pip install cryptography
+	
+	python -c "from pathlib import Path; from cryptography import x509; from cryptography.x509.oid import NameOID; from cryptography.hazmat.primitives import hashes, serialization; from cryptography.hazmat.primitives.asymmetric import rsa; from datetime import datetime, timedelta, timezone; key=rsa.generate_private_key(public_exponent=65537,key_size=2048); subject=issuer=x509.Name([x509.NameAttribute(NameOID.COMMON_NAME,u'werkstatt-api')]); cert=x509.CertificateBuilder().subject_name(subject).issuer_name(issuer).public_key(key.public_key()).serial_number(x509.random_serial_number()).not_valid_before(datetime.now(timezone.utc)).not_valid_after(datetime.now(timezone.utc)+timedelta(days=365)).add_extension(x509.SubjectAlternativeName([x509.DNSName(u'localhost'),x509.IPAddress(__import__('ipaddress').IPv4Address(u'0.0.0.0'))]),critical=False).sign(key,hashes.SHA256()); Path('key.pem').write_bytes(key.private_bytes(serialization.Encoding.PEM,serialization.PrivateFormat.TraditionalOpenSSL,serialization.NoEncryption())); Path('cert.pem').write_bytes(cert.public_bytes(serialization.Encoding.PEM))"
+	
+nach dem sie diese befehle ausgeführt haben können sie die API mit folgendem befehl starten:
+
+	uvicorn main:app --reload --host 0.0.0.0 --port 8000 --ssl-keyfile key.pem --ssl-certfile cert.pem
+	
+zum auslesen des umsatzes jeder werkstatt:
+	
+SELECT
+    w.name AS werkstatt,
+    COALESCE(SUM(v.menge * v.preis), 0) AS umsatz
+FROM werkstaetten w
+LEFT JOIN verkaeufe v ON v.werkstatt_id = w.id
+LEFT JOIN belege b ON v.beleg_id = b.id
+WHERE b.abgeschlossen = TRUE OR v.id IS NULL
+GROUP BY w.id, w.name
+ORDER BY umsatz DESC;

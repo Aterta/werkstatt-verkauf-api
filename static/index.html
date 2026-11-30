@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <title>Werkstatt Verkauf</title>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, sans-serif;
+      margin: 0;
+      padding: 12px;
+      background: #f4f4f5;
+      color: #18181b;
+    }
+    h1 { font-size: 1.25rem; margin: 0 0 12px; }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+    }
+    button, .btn {
+      display: inline-block;
+      width: 100%;
+      padding: 14px;
+      font-size: 1rem;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+    button.secondary { background: #71717a; }
+    button.danger { background: #dc2626; }
+    button:disabled { opacity: .5; }
+    label { display: block; font-size: .85rem; margin-top: 8px; color: #52525b; }
+    input, select {
+      width: 100%;
+      padding: 12px;
+      font-size: 1rem;
+      border: 1px solid #d4d4d8;
+      border-radius: 8px;
+      margin-top: 4px;
+    }
+    #liste { list-style: none; padding: 0; margin: 0; }
+    #liste li {
+      display: flex;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-bottom: 1px solid #e4e4e7;
+      font-size: .95rem;
+    }
+    .gesamt {
+      font-size: 1.4rem;
+      font-weight: 700;
+      text-align: right;
+      margin-top: 8px;
+    }
+    #reader { width: 100%; margin-top: 8px; }
+    .status { font-size: .85rem; color: #52525b; margin-bottom: 8px; }
+    .ok { color: #16a34a; }
+    .err { color: #dc2626; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <h1>Verkauf am Stand</h1>
+
+  <div class="card">
+    <div class="status" id="status">Kein aktiver Beleg</div>
+    <button id="btnStart" type="button">Neuen Beleg starten</button>
+    <button id="btnEnde" class="danger hidden" type="button">Verkauf abschließen</button>
+	<button id="btnAbbruch" class="secondary hidden" type="button">Beleg abbrechen</button>
+  </div>
+
+  <div class="card hidden" id="scanBereich">
+    <strong>Artikel hinzufügen</strong>
+
+  <!-- Vorschau oben -->
+  <div id="reader" class="hidden"></div>
+
+    <label>Preis (€)
+      <input id="preis" type="number" step="0.01" min="0" placeholder="12.90" />
+    </label>
+    <label>Werkstatt
+      <select id="werkstatt">
+        <option value="1">Holz</option>
+        <option value="2">Perspektiv</option>
+        <option value="3">Textil</option>
+        <option value="4">WLC1</option>
+		<option value="5">WLC2</option>
+		<option value="6">Garten</option>
+      </select>
+    </label>
+    <label>Menge
+      <input id="menge" type="number" min="1" value="1" />
+    </label>
+    <button id="btnAdd" type="button">Hinzufügen</button>
+	
+	<button id="btnScan" class="secondary" type="button">QR-Code scannen</button>
+
+  </div>
+
+  <div class="card hidden" id="korbBereich">
+    <strong>Aktueller Warenkorb</strong>
+    <ul id="liste"></ul>
+    <div class="gesamt">Gesamt: <span id="gesamt">0,00</span> €</div>
+  </div>
+
+  <script>
+    const API = window.location.origin; // z.B. http://192.168.x.x:8000
+    let belegId = null;
+    let scanner = null;
+
+    const statusEl = document.getElementById("status");
+    const btnStart = document.getElementById("btnStart");
+    const btnEnde = document.getElementById("btnEnde");
+    const btnAdd = document.getElementById("btnAdd");
+    const btnScan = document.getElementById("btnScan");
+    const scanBereich = document.getElementById("scanBereich");
+    const korbBereich = document.getElementById("korbBereich");
+    const reader = document.getElementById("reader");
+
+    function euro(n) {
+      return Number(n).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    async function belegStarten() {
+      statusEl.textContent = "Beleg wird gestartet…";
+      statusEl.className = "status";
+      try {
+        const res = await fetch(API + "/beleg", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Fehler");
+        belegId = data.beleg_id;
+        statusEl.textContent = "Beleg #" + belegId + " aktiv";
+        statusEl.className = "status ok";
+        btnStart.classList.add("hidden");
+        btnEnde.classList.remove("hidden");
+		btnAbbruch.classList.remove("hidden");
+        scanBereich.classList.remove("hidden");
+        korbBereich.classList.remove("hidden");
+        await belegLaden();
+      } catch (e) {
+        statusEl.textContent = "Fehler: " + e.message;
+        statusEl.className = "status err";
+      }
+    }
+
+    async function positionHinzufuegen(payload) {
+      if (!belegId) return;
+      try {
+        const res = await fetch(API + "/beleg/" + belegId + "/position", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail));
+        statusEl.textContent = "Beleg #" + belegId + " · Gesamt " + euro(data.gesamtpreis) + " €";
+        statusEl.className = "status ok";
+        await belegLaden();
+        document.getElementById("preis").value = "";
+        document.getElementById("menge").value = "1";
+      } catch (e) {
+        statusEl.textContent = "Fehler: " + e.message;
+        statusEl.className = "status err";
+      }
+    }
+
+    async function belegLaden() {
+      if (!belegId) return;
+      const res = await fetch(API + "/beleg/" + belegId);
+      const data = await res.json();
+      const ul = document.getElementById("liste");
+      ul.innerHTML = "";
+      (data.positionen || []).forEach(p => {
+        const li = document.createElement("li");
+		li.style.alignItems = "center";
+        li.innerHTML = "<span>" + (p.werkstatt || ("WS " + p.werkstatt_id)) + " × " + p.menge + 
+		"<br><small>" + euro(p.summe) + " €</small></span>";
+		
+		const btn = document.createElement("button");
+		btn.type = "button";
+		btn.textContent = "Storno";
+		btn.className = "danger";
+		btn.style.width = "auto";
+		btn.style.padding = "8px 12px";
+		btn.style.marginTop = "0";
+		btn.style.fontSize = "0.85rem";
+		btn.onclick = () => positionStornieren(p.id);
+		li.appendChild(btn);
+		
+        ul.appendChild(li);
+      });
+      gesamt.textContent = euro(data.beleg.gesamtpreis);
+    }
+
+    async function belegAbschliessen() {
+      if (!belegId) return;
+      if (!confirm("Verkauf abschließen?")) return;
+      try {
+        const res = await fetch(API + "/beleg/" + belegId + "/abschluss", { method: "POST" });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Fehler");
+        alert("Abgeschlossen. Gesamt: " + euro(data.gesamtpreis) + " €");
+        belegId = null;
+        btnStart.classList.remove("hidden");
+        btnEnde.classList.add("hidden");
+        scanBereich.classList.add("hidden");
+        korbBereich.classList.add("hidden");
+        statusEl.textContent = "Beleg abgeschlossen – neuen starten?";
+        statusEl.className = "status ok";
+        stopScan();
+      } catch (e) {
+        statusEl.textContent = "Fehler: " + e.message;
+        statusEl.className = "status err";
+      }
+    }
+
+    function parseQr(text) {
+      // Format: preis;werkstatt_id   z.B. 12.90;1
+      const parts = text.trim().split(";");
+      if (parts.length >= 2) {
+        return {
+          preis: parseFloat(parts[0].replace(",", ".")),
+          werkstatt_id: parseInt(parts[1], 10),
+          menge: 1
+        };
+      }
+      // Fallback: JSON
+      try {
+        const j = JSON.parse(text);
+        return {
+          preis: parseFloat(j.preis),
+          werkstatt_id: parseInt(j.werkstatt_id, 10),
+          menge: j.menge || 1
+        };
+      } catch {
+        return null;
+      }
+    }
+
+    async function onScanSuccess(decodedText) {
+      const payload = parseQr(decodedText);
+      if (!payload || isNaN(payload.preis) || isNaN(payload.werkstatt_id)) {
+        statusEl.textContent = "QR ungültig: " + decodedText;
+        statusEl.className = "status err";
+        return;
+      }
+      stopScan();
+      await positionHinzufuegen(payload);
+    }
+
+    function stopScan() {
+      if (scanner) {
+        scanner.stop().catch(() => {});
+        scanner = null;
+      }
+      reader.classList.add("hidden");
+    }
+
+    async function startScan() {
+      if (!belegId) return;
+      reader.classList.remove("hidden");
+      if (!scanner) scanner = new Html5Qrcode("reader");
+      try {
+        await scanner.start(
+          { facingMode: "environment" },
+          { fps: 8, qrbox: { width: 250, height: 250 } },
+          onScanSuccess,
+          () => {}
+        );
+      } catch (e) {
+        statusEl.textContent = "Kamera: " + e;
+        statusEl.className = "status err";
+      }
+    }
+	
+	async function positionStornieren(positionId) {
+	  if (!belegId) return;
+	  if (!confirm("Diese Position stornieren?")) return;
+	  try {
+		const res = await fetch(
+	  	  API + "/beleg/" + belegId + "/position/" + positionId,
+		  { method: "DELETE" }
+		);
+		const data = await res.json();
+		if (!res.ok) throw new Error(data.detail || "Fehler");
+		statusEl.textContent =
+		  "Beleg #" + belegId + " · Gesamt " + euro(data.gesamtpreis) + " €";
+		statusEl.className = "status ok";
+		await belegLaden();
+		} catch (e) {
+		  statusEl.textContent = "Fehler: " + e.message;
+		  statusEl.className = "status err";
+		}
+	}
+	
+	async function belegAbbrechen() {
+	  if (!belegId) return;
+	  if (!confirm("Gesamten Beleg abbrechen?")) return;
+	  try {
+		const res = await fetch(API + "/beleg/" + belegId, { method: "DELETE" });
+		const data = await res.json();
+		if (!res.ok) throw new Error(data.detail || "Fehler");
+		belegId = null;
+		btnStart.classList.remove("hidden");
+		btnEnde.classList.add("hidden");
+		document.getElementById("btnAbbruch").classList.add("hidden");
+		scanBereich.classList.add("hidden");
+		korbBereich.classList.add("hidden");
+		statusEl.textContent = "Beleg abgebrochen";
+		statusEl.className = "status";
+		stopScan();
+	  } catch (e) {
+		statusEl.textContent = "Fehler: " + e.message;
+		statusEl.className = "status err";
+	  }
+	}
+
+	btnAbbruch.addEventListener("click", belegAbbrechen);
+
+    btnStart.addEventListener("click", belegStarten);
+    btnEnde.addEventListener("click", belegAbschliessen);
+    btnScan.addEventListener("click", startScan);
+    btnAdd.addEventListener("click", () => {
+      const payload = {
+        preis: parseFloat(document.getElementById("preis").value.replace(",", ".")),
+        werkstatt_id: parseInt(document.getElementById("werkstatt").value, 10),
+        menge: parseInt(document.getElementById("menge").value, 10) || 1
+      };
+      if (isNaN(payload.preis)) {
+		statusEl.textContent = "Preis eingeben";
+		statusEl.className = "status err";
+		return;
+      }
+      positionHinzufuegen(payload);
+    });
+  </script>
+</body>
+</html>

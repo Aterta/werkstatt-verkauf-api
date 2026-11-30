@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <title>Auswertung Werkstätten</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, sans-serif;
+      margin: 0;
+      padding: 16px;
+      background: #f4f4f5;
+      color: #18181b;
+    }
+    h1 { font-size: 1.35rem; margin: 0 0 4px; }
+    .sub { color: #71717a; font-size: 0.9rem; margin-bottom: 16px; }
+    .card {
+      background: #fff;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,.08);
+      margin-bottom: 12px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid #e4e4e7;
+    }
+    th { color: #52525b; font-weight: 600; font-size: 0.8rem; }
+    td.num, th.num { text-align: right; }
+    tr:last-child td { border-bottom: none; }
+    .gesamt {
+      font-size: 1.25rem;
+      font-weight: 700;
+      margin-top: 8px;
+    }
+    .bar-bg {
+      height: 8px;
+      background: #e4e4e7;
+      border-radius: 4px;
+      margin-top: 6px;
+      overflow: hidden;
+    }
+    .bar {
+      height: 100%;
+      background: #2563eb;
+      border-radius: 4px;
+    }
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 10px;
+      background: #2563eb;
+      color: #fff;
+      font-size: 1rem;
+      font-weight: 600;
+      margin-top: 8px;
+    }
+    a.link {
+      display: block;
+      text-align: center;
+      margin-top: 12px;
+      color: #2563eb;
+      text-decoration: none;
+    }
+    .err { color: #dc2626; }
+  </style>
+</head>
+<body>
+  <h1>Auswertung</h1>
+  <p class="sub">Einnahmen pro Werkstatt</p>
+
+  <div class="card">
+    <div id="status">Lade…</div>
+	<div style="max-width: 320px; margin: 0 auto 16px;">
+	  <canvas id="pieChart"></canvas>
+	</div>
+    <table>
+      <thead>
+        <tr>
+          <th>Werkstatt</th>
+          <th class="num">Umsatz</th>
+          <th class="num">Anteil</th>
+        </tr>
+      </thead>
+      <tbody id="tabelle"></tbody>
+    </table>
+    <div class="gesamt">Gesamt: <span id="gesamt">0,00</span> €</div>
+    <button type="button" id="btnReload">Aktualisieren</button>
+  </div>
+
+  <a class="link" href="/app">Zur Verkaufs-App</a>
+
+  <script>
+    const API = window.location.origin;
+	let chart = null;
+
+    function euro(n) {
+      return Number(n).toLocaleString("de-DE", {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    async function laden() {
+      const status = document.getElementById("status");
+      status.textContent = "Lade…";
+      status.className = "";
+      try {
+        const res = await fetch(API + "/auswertung/werkstaetten");
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Fehler");
+
+        const tb = document.getElementById("tabelle");
+        tb.innerHTML = "";
+        (data.werkstaetten || []).forEach(w => {
+          const tr = document.createElement("tr");
+          tr.innerHTML =
+            "<td>" + w.werkstatt +
+            "<div class='bar-bg'><div class='bar' style='width:" + w.anteil + "%'></div></div></td>" +
+            "<td class='num'>" + euro(w.umsatz) + " €</td>" +
+            "<td class='num'>" + w.anteil.toFixed(1).replace(".", ",") + " %</td>";
+          tb.appendChild(tr);
+        });
+        document.getElementById("gesamt").textContent = euro(data.gesamtumsatz);
+        status.textContent = (data.werkstaetten || []).length + " Werkstätten";
+		
+		const labels = (data.werkstaetten || []).map(w => w.werkstatt);
+		const values = (data.werkstaetten || []).map(w => w.umsatz);
+		const farben = [
+		  "#2563eb", "#16a34a", "#ea580c", "#9333ea",
+		  "#db2777", "#0891b2", "#ca8a04", "#4b5563"
+		];
+
+		const ctx = document.getElementById("pieChart").getContext("2d");
+		if (chart) {
+		  chart.destroy();
+		}
+		chart = new Chart(ctx, {
+		  type: "pie",
+		  data: {
+			labels: labels,
+			datasets: [{
+			  data: values,
+			  backgroundColor: farben.slice(0, values.length)
+			}]
+		  },
+		  options: {
+			plugins: {
+			  legend: {
+				position: "bottom"
+			  }
+			}
+		  }
+		});
+		
+      } catch (e) {
+        status.textContent = "Fehler: " + e.message;
+        status.className = "err";
+      }
+    }
+
+    document.getElementById("btnReload").addEventListener("click", laden);
+    laden();
+  </script>
+</body>
+</html>

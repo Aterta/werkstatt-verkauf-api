@@ -1,0 +1,8 @@
+venv/
+__pycache__/
+*.pyc
+.env
+cert.pem
+key.pem
+*.sql
+!schema.sql
