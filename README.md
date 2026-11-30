@@ -41,18 +41,21 @@ Dieses Projekt ermöglicht das Erfassen von Verkäufen per Smartphone (QR-Code o
     uvicorn main:app --host 0.0.0.0 --port 8000
     ```
    
-Wichtige Adressen via /
-  /       API-Status 
-  /app    Verkaufsoberfläche
-  /auswertung  Einnahmen pro Werkstatt 
-  /docs   Interaktive API-Dokumentation 
+| Pfad | Beschreibung |
+| --- | --- |
+| / | API-Status |
+| /app | Verkaufsoberfläche (Smartphone) |
+| /auswertung | Einnahmen pro Werkstatt |
+| /docs | Interaktive API-Dokumentation |
 
-Bsp. einer lokalen Verbindung:
-  https://127.0.0.1:8000/app
+Beispiel lokal: https://127.0.0.1:8000/app
 
-Hinweis:
-Das Projekt ist auf die Nutzung eines lokalen Netzwerkes ausgelegt
-Ein ausführliches Handbuch ist in Bearbeitung. 
+## Hinweis
+
+-Das Projekt ist auf die Nutzung eines lokalen Netzwerkes ausgelegt
+-Ein ausführliches Handbuch ist in Bearbeitung. 
+
+## Kontakt
 
 Fragen gerne über GitHub Issues oder per E-Mail:
 
