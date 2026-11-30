@@ -52,8 +52,9 @@ Beispiel lokal: https://127.0.0.1:8000/app
 
 ## Hinweis
 
--Das Projekt ist auf die Nutzung eines lokalen Netzwerkes ausgelegt
--Ein ausführliches Handbuch ist in Bearbeitung. 
+Das Projekt ist auf die Nutzung eines **lokalen Netzwerkes** ausgelegt
+
+Ein ausführliches Handbuch ist in Bearbeitung
 
 ## Kontakt
 
